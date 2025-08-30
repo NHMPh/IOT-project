@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IoT Device Controller</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script src="https://cdn.socket.io/4.0.1/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.0/chart.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+
+<body>
+    <div class="container">
+
+        <h1>{{username}}'s IoT Control Panel</h1>
+
+        <div class="controls">
+            <h2>Device Controls</h2>
+            <div class="button-grid">
+                {% for device in userdevices %}
+                {% if device.type == 'relay' %}
+                <div class="device-card">
+                    <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                    <div class="device-icon">🔌</div>
+                    <h3>{{ device.name }}</h3>
+                    <h4>{{ device.type }}</h4>
+                    <button onclick="turnRelayOn('{{ username }}', '{{ device.name }}')">Turn ON</button>
+                    <button onclick="turnRelayOff('{{ username }}', '{{ device.name }}')">Turn OFF</button>
+                </div>
+                {% elif device.type == 'motor' %}
+                <div class="device-card">
+                    <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                    <div class="device-icon">⚙️</div>
+                    <h3>{{ device.name }}</h3>
+                    <h4>{{ device.type }}</h4>
+                    <button onclick="moveMotorForward('{{ username }}', '{{ device.name }}')">Forward</button>
+                    <button onclick="moveMotorBackward('{{ username }}', '{{ device.name }}')">Backward</button>
+                </div>
+                {% elif device.type == 'step' %}
+                <div class="device-card">
+                    <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                    <div class="device-icon">🔄</div>
+                    <h3>{{ device.name }}</h3>
+                    <h4>{{ device.type }}</h4>
+                    <button onclick="moveStepMotorForward('{{ username }}', '{{ device.name }}')">Forward</button>
+                    <button onclick="moveStepMotorBackward('{{ username }}', '{{ device.name }}')">Backward</button>
+                </div>
+                {% elif device.type == 'servo' %}
+                <div class="device-card">
+                    <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                    <div class="device-icon">🤖</div>
+                    <h3>{{ device.name }}</h3>
+                    <h4>{{ device.type }}</h4>
+                    <button onclick="moveServoToAngle('{{ username }}', '{{ device.name }}', 0)">Angle 0°</button>
+                    <button onclick="moveServoToAngle('{{ username }}', '{{ device.name }}', 90)">Angle 90°</button>
+                    <button onclick="moveServoToAngle('{{ username }}', '{{ device.name }}', 180)">Angle 180°</button>
+                </div>
+                {% endif %}
+                {% endfor %}
+
+                <!-- Add Device Card -->
+                <div class="device-card add-card">
+                    <div class="device-icon">➕</div>
+                    <h3>Add New Sensor</h3>
+                    <form id="addDeviceForm" onsubmit="addDevice(event)" class="add-device-form">
+
+                        <label>
+                            Device Name
+                            <input type="text" name="deviceName" placeholder="Enter device name" required />
+                        </label>
+
+                        <label>
+                            Device Type
+                            <select name="deviceType" required>
+                                <option value="relay">Relay</option>
+                                <option value="motor">Motor</option>
+                                <option value="step">Step Motor</option>
+                                <option value="servo">Servo Motor</option>
+                            </select>
+                        </label>
+
+                        <input type="hidden" name="userid" value="{{ userid }}" />
+
+                        <button class="addNewDevice" type="submit">Add</button>
+                    </form>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="sensors">
+                <h2>Sensor Readings</h2>
+
+                {% set allowed_types = [
+                'temp_sensor',
+                'humidity_sensor',
+                'light_sensor',
+                'pir_motion',
+                'gesture_sensor',
+                'sound_sensor',
+                'laser_distance',
+                'heart_rate',
+                'pressure_sensor',
+                'color_sensor',
+                'gas_sensor',
+                'ultrasonic_sensor'
+                ] %}
+
+                {% set devices_by_name = {} %}
+                {% for device in userdevices %}
+                {% if device.type in allowed_types %}
+                {% if device.name not in devices_by_name %}
+                {% set _ = devices_by_name.update({device.name: []}) %}
+                {% endif %}
+                {% set _ = devices_by_name[device.name].append(device) %}
+                {% endif %}
+                {% endfor %}
+
+                {% for devicename, devices in devices_by_name.items() %}
+                <h3>{{ devicename }}</h3>
+                <div class="gauges" id="{{ devices[0].id }}">
+                    <div class="gauge-row">
+                        {% for device in devices %}
+                        {% if device.type == 'temp_sensor' %}
+                        <div class="gauge-container">
+                            <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                            <canvas id="{{ username }}/{{ device.name }}/temperature"></canvas>
+                            <h3 id="{{ username }}/{{ device.name }}/temperature/h3">0</h3>
+                            <p>🌡️ Temperature</p>
+                        </div>
+                        {% elif device.type == 'humidity_sensor' %}
+                        <div class="gauge-container">
+                            <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                            <canvas id="{{ username }}/{{ device.name }}/humidity"></canvas>
+                            <h3 id="{{ username }}/{{ device.name }}/humidity/h3">0</h3>
+                            <p>💧 Humidity</p>
+                        </div>
+                        {% elif device.type == 'light_sensor' %}
+                        <div class="gauge-container">
+                            <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                            <canvas id="{{ username }}/{{ device.name }}/lightlevel"></canvas>
+                            <h3 id="{{ username }}/{{ device.name }}/lightlevel/h3">0</h3>
+                            <p>💡 Light Level</p>
+                        </div>
+                        {% elif device.type == 'pir_motion' %}
+                        <div class="gauge-container">
+                            <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                            <canvas id="{{ username }}/{{ device.name }}/pir_motion"></canvas>
+                            <h3 id="{{ username }}/{{ device.name }}/pir_motion/h3">0</h3>
+                            <p>🚶 PIR Motion</p>
+                        </div>
+                        {% elif device.type == 'gesture_sensor' %}
+                        <div class="gauge-container">
+                            <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                            <div class="gesture-display" id="{{ username }}/{{ device.name }}/gesture">
+                                🖐️ <span id="{{ username }}/{{ device.name }}/gesture_sensor">No Gesture</span>
+                            </div>
+                            <p>👋 Gesture</p>
+                        </div>
+                        {% elif device.type == 'sound_sensor' %}
+                        <div class="gauge-container">
+                            <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                            <canvas id="{{ username }}/{{ device.name }}/sound_sensor"></canvas>
+                            <h3 id="{{ username }}/{{ device.name }}/sound_sensor/h3">0</h3>
+                            <p>🔊 Sound Level</p>
+                        </div>
+                        {% elif device.type == 'laser_distance' %}
+                        <div class="gauge-container">
+                            <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                            <canvas id="{{ username }}/{{ device.name }}/laser_distance"></canvas>
+                            <h3 id="{{ username }}/{{ device.name }}/laser_distance/h3">0</h3>
+                            <p>📏 Distance</p>
+                        </div>
+                        {% elif device.type == 'heart_rate' %}
+                        <div class="gauge-container">
+                            <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                            <canvas id="{{ username }}/{{ device.name }}/heart_rate"></canvas>
+                            <h3 id="{{ username }}/{{ device.name }}/heart_rate/h3">0</h3>
+                            <p>❤️ Heart Rate</p>
+                        </div>
+                        {% elif device.type == 'pressure_sensor' %}
+                        <div class="gauge-container">
+                            <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                            <canvas id="{{ username }}/{{ device.name }}/pressure_sensor"></canvas>
+                            <h3 id="{{ username }}/{{ device.name }}/pressure_sensor/h3">0</h3>
+                            <p>🌬️ Pressure</p>
+                        </div>
+                        {% elif device.type == 'gas_sensor' %}
+                        <div class="gauge-container">
+                            <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                            <canvas id="{{ username }}/{{ device.name }}/gas_sensor"></canvas>
+                            <h3 id="{{ username }}/{{ device.name }}/gas_sensor/h3">0</h3>
+                            <p>🌫️ Gas Level</p>
+                        </div>
+                        {% elif device.type == 'ultrasonic_sensor' %}
+                        <div class="gauge-container">
+                            <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                            <canvas id="{{ username }}/{{ device.name }}/ultrasonic_sensor"></canvas>
+                            <h3 id="{{ username }}/{{ device.name }}/ultrasonic_sensor/h3">0</h3>
+                            <p>📏 Ultrasonic Distance</p>
+                        </div>
+                        {% elif device.type == 'color_sensor' %}
+                        <div class="gauge-container">
+                            <button class="delete-button" onclick="deleteDevice('{{ device.id }}')">❌</button>
+                            <div class="color-preview" id="{{ username }}/{{ device.name }}/color_sensor/color"
+                                style="width:80px; height:80px; border-radius:8px; border:1px solid #ccc; background-color:rgb(0,0,0);">
+                            </div>
+                            <h3 id="{{ username }}/{{ device.name }}/color_sensor/color-text">R:0 G:0 B:0</h3>
+                            <p>🎨 Color</p>
+                        </div>
+
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="sensor-charts">
+                    <h2>Sensor Trends</h2>
+                    <div class="tab-buttons">
+                        {% for device in devices %}
+                        {% if device.type in [
+                        'temp_sensor',
+                        'humidity_sensor',
+                        'light_sensor',
+                        'pir_motion',
+
+                        'sound_sensor',
+                        'laser_distance',
+                        'heart_rate',
+                        'pressure_sensor',
+                        'gas_sensor',
+                        'ultrasonic_sensor'
+                        ] %}
+                        <button
+                            onclick="showApexChart(event, '{{ username }}/{{ device.name }}/chart/{{ device.type }}','{{ device.id }}')">
+                            {% if device.type == 'temp_sensor' %}🌡️ Temperature{% endif %}
+                            {% if device.type == 'humidity_sensor' %}💧 Humidity{% endif %}
+                            {% if device.type == 'light_sensor' %}💡 Light{% endif %}
+                            {% if device.type == 'pir_motion' %}🚶 PIR Motion{% endif %}
+                            <!-- {% if device.type == 'gesture_sensor' %}🖐️ Gesture{% endif %} -->
+                            {% if device.type == 'sound_sensor' %}🎤 Sound{% endif %}
+                            {% if device.type == 'laser_distance' %}📏 Distance{% endif %}
+                            {% if device.type == 'heart_rate' %}❤️ Heart Rate{% endif %}
+                            {% if device.type == 'pressure_sensor' %}⏱️ Pressure{% endif %}
+                            {% if device.type == 'gas_sensor' %}🌫️ Gas Level{% endif %}
+                            {% if device.type == 'ultrasonic_sensor' %}📏 Ultrasonic{% endif %}
+                            <!-- {% if device.type == 'color_sensor' %}🎨 Color{% endif %} -->
+                        </button>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    {% for device in devices %}
+                    {% if device.type in [
+                    'temp_sensor',
+                    'humidity_sensor',
+                    'light_sensor',
+                    'pir_motion',
+                    'gesture_sensor',
+                    'sound_sensor',
+                    'laser_distance',
+                    'heart_rate',
+                    'pressure_sensor',
+                    'color_sensor',
+                    'gas_sensor',
+                    'ultrasonic_sensor'
+                    ] %}
+                    <div id="{{ username }}/{{ device.name }}/chart/{{ device.type }}" class="apex-chart" {% if not
+                        loop.first %}style="display:none;" {% endif %}>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+                {% endfor %} <!-- end for devices_by_name -->
+
+
+                <div class="device-card add-card">
+                    <div class="device-icon">➕</div>
+                    <h3>Add New Sensor</h3>
+                    <form id="addSensorForm" onsubmit="addDevice(event)" class="add-device-form">
+
+                        <label>
+                            Device Name
+                            <input type="text" name="deviceName" placeholder="Enter device name" required />
+                        </label>
+
+                        <label>
+                            Device Type
+                            <select name="deviceType" required>
+                                <option value="temp_humidity">Temperature / Humidity</option>
+                                <option value="light_sensor">Light</option>
+                                <option value="pir_motion">PIR Motion</option>
+                                <option value="gesture_sensor">Gesture</option>
+                                <option value="sound_sensor">Sound</option>
+                                <option value="laser_distance">Laser Distance</option>
+                                <option value="heart_rate">Heart Rate</option>
+                                <option value="pressure_sensor">Pressure</option>
+                                <option value="gas_sensor">Gas</option>
+                                <option value="ultrasonic_sensor">Ultrasonic</option>
+                                <option value="color_sensor">Color</option>
+                            </select>
+                        </label>
+
+                        <input type="hidden" name="userid" value="{{ userid }}" />
+
+                        <button class="addNewDevice" type="submit">Add</button>
+                    </form>
+                </div>
+
+            </div> <!-- end .sensors -->
+        </div>
+        <div class="controls">
+            <h2>Automation</h2>
+
+            <button class="addNewAutomation" onclick="addAutomation()">
+                ➕ Add New Automation
+            </button>
+
+            <div class="automation-controls">
+                {% for act in automations %}
+                <div class="automation-card"
+                    style="display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 18px 24px; margin-bottom: 18px; background: #f8fbff; border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.07);">
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <span style="font-size: 1.1rem; font-weight: 600; color: #1976d2;">Automation</span>
+                        <h3 style="margin: 0; font-size: 1.3rem; color: #333; font-weight: 700;">{{ act.name }}</h3>
+                        {% if act.description %}
+                        <span style="font-size: 0.95rem; color: #555; margin-top: 2px;">{{ act.description }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="button-group" style="display: flex; gap: 12px; align-items: center;">
+                        <button class="edit-button" onclick="editAutomation('{{ act.id }}')"
+                            style="background: #e3f2fd; color: #1976d2; border: none; border-radius: 8px; padding: 8px 16px; font-size: 15px; font-weight: 500; cursor: pointer; transition: background 0.2s;">✏️
+                            Edit</button>
+                        <button onclick="deleteAutomation('{{ act.id }}')"
+                            style="background: #ffebee; color: #d32f2f; border: none; border-radius: 8px; padding: 8px 16px; font-size: 15px; font-weight: 500; cursor: pointer; transition: background 0.2s;">❌
+                            Delete</button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+</body>
+
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+<script>
+
+    function addAutomation() {
+        window.location.href = '/add_automation';
+    }
+    editAutomation = function (automationId) {
+        window.location.href = `/automation/${automationId}`;
+    };
+
+    function deleteAutomation(automationId) {
+        if (confirm("Are you sure you want to delete this automation?")) {
+            fetch(`/delete_automation/${automationId}`, {
+                method: 'POST'
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        alert('Automation deleted successfully!');
+                        window.location.reload();
+                    } else {
+                        alert('Error: ' + data.message);
+                    }
+                })
+                .catch(error => console.error('Error:', error));
+        }
+    }
+
+</script>
+
+</html>

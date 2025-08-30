@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IoT Device Controller</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script src="https://cdn.socket.io/4.0.1/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.0/chart.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+
+<body>
+    <div class="container">
+
+        <h1>Automation Control Panel Id = {{automation_id}}</h1>
+
+        <div class="controls">
+            <h2>Condition</h2>
+            <div class="button-grid">
+                {% for cond in condition_devices %}
+                <div class="device-card">
+                    <button class="delete-button" onclick="deleteCondition('{{ cond.condition_id }}')">❌</button>
+                    <div class="device-icon">
+                        {% if cond.device_type == 'temp_sensor' %} 🌡️
+                        {% elif cond.device_type == 'humidity_sensor' %} 💧
+                        {% elif cond.device_type == 'light_sensor' %} 💡
+                        {% elif cond.device_type == 'pir_motion' %} 🚶
+                        {% elif cond.device_type == 'gesture_sensor' %} ✋
+                        {% elif cond.device_type == 'sound_sensor' %} 🔊
+                        {% elif cond.device_type == 'laser_distance' %} 📏
+                        {% elif cond.device_type == 'heart_rate' %} ❤️
+                        {% elif cond.device_type == 'pressure_sensor' %} 🧪
+                        {% elif cond.device_type == 'gas_sensor' %} 🌫️
+                        {% elif cond.device_type == 'ultrasonic_sensor' %} 📏
+                        {% elif cond.device_type == 'color_sensor' %} 🎨
+                        {% else %} ❓
+                        {% endif %}
+                    </div>
+                    <h3>{{ cond.device_name }}</h3>
+                    <h4>{{ cond.device_type }}</h4>
+                    <p><strong>Operation:</strong> {{ cond.operation }}</p>
+                    <p><strong>Threshold:</strong> {{ cond.threshold }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="device-card add-card">
+                <div class="device-icon">➕</div>
+                <h3>Add Sensor Device</h3>
+                <form id="addConditionDeviceForm" onsubmit="addConditionDevice(event)" class="add-device-form">
+                    <label>
+                        Sensor Type
+                        <select name="deviceTypeA" id="deviceSelect" onchange="updateDeviceId()">
+                            {% set allowed_types = [
+                            'temp_sensor', 'humidity_sensor', 'light_sensor', 'pir_motion',
+                            'gesture_sensor', 'sound_sensor', 'laser_distance',
+                            'heart_rate', 'pressure_sensor','gas_sensor', 'color_sensor', 'ultrasonic_sensor'
+                            ] %}
+                            {% for device in userdevices %}
+                            {% if device.type in allowed_types %}
+                            <option value="{{ device.type }}" data-device-id="{{ device.id }}">
+                                {{ device.name }}/{{ device.type }}
+                            </option>
+                            {% endif %}
+                            {% endfor %}
+                        </select>
+                    </label>
+
+                    <label>
+                        Operation
+                        <select name="Operation">
+                            <option value="greater_than">Greater Than</option>
+                            <option value="less_than">Less Than</option>
+                            <option value="equal_to">Equal To</option>
+                        </select>
+                    </label>
+
+                    <label>
+                        Threshold
+                        <input type="text" name="threshold" placeholder="Threshold Value" required />
+                    </label>
+
+                    <input type="hidden" name="userid" value="{{ userid }}" />
+                    <input type="hidden" name="automation_id" value="{{ automation_id }}" />
+                    <input type="hidden" name="device_idC" id="deviceIdHidden" />
+
+                    <button class="addNewDevice" type="submit">Add</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="controls">
+            <h2>Activation</h2>
+            <div class="button-grid">
+                {% for act in activation_devices %}
+                <div class="device-card">
+                    <button class="delete-button" onclick="deleteAction('{{ act.action_id }}')">❌</button>
+                    <div class="device-icon">
+                        {% if act.device_type == 'relay' %} 🔌
+                        {% elif act.device_type == 'motor' %} 🏎️
+                        {% elif act.device_type == 'step' %} 🚶
+                        {% elif act.device_type == 'servo' %} 🤖
+                        {% else %} ❓
+                        {% endif %}
+                    </div>
+                    <h3>{{ act.device_name }}</h3>
+                    <h4>{{ act.device_type }}</h4>
+                    <p><strong>Action:</strong> {{ act.action_text }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="device-card add-card">
+                <div class="device-icon">➕</div>
+                <h3>Add Control Device</h3>
+                <form id="addControlDeviceForm" onsubmit="addActivationDevice(event)" class="add-device-form">
+                    <label>
+                        Sensor Type
+                        <select name="deviceTypeC" id="deviceSelect2" onchange="updateDeviceId()">
+                            {% set allowed_types = [
+                            'relay','motor','step','servo'
+                            ] %}
+                            {% for device in userdevices %}
+                            {% if device.type in allowed_types %}
+                            <option value="{{ device.type }}" data-device-id2="{{ device.id }}">{{ device.name }}/{{
+                                device.type }}</option>
+                            {% endif %}
+                            {% endfor %}
+                        </select>
+                    </label>
+
+                    <label>
+                        Ation
+                        <select name="Action">
+
+                        </select>
+                    </label>
+                    <input type="hidden" name="userid" value="{{ userid }}" />
+                    <input type="hidden" name="automation_id" value="{{ automation_id }}" />
+                    <input type="hidden" name="device_idA" id="deviceIdHidden2" />
+                    <button class="addNewDevice" type="submit">Add</button>
+                </form>
+            </div>
+        </div>
+        <div class="automation-form">
+            <h2>Name</h2>
+            <input type="text" name="automationName" placeholder="Automation Name" required />
+            <div class="button-group">
+                <button class="save-btn" onclick="saveAutomation('{{automation_id}}')">Save Automation</button>
+                <button class="cancel-btn" onclick=" window.location.href = '/dashboard';">Cancel</button>
+            </div>
+        </div>
+
+</body>
+
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const deviceTypeSelect = document.querySelector('select[name="deviceTypeA"]');
+        const operationSelect = document.querySelector('select[name="Operation"]');
+        const thresholdInput = document.querySelector('input[name="threshold"]');
+
+        const deviceTypeControlSelect = document.querySelector('select[name="deviceTypeC"]');
+        const actionSelect = document.querySelector('select[name="Action"]');
+
+        function updateFormForSensorType(type) {
+            if (type === 'gesture_sensor') {
+                // Gesture sensor → text matching
+                operationSelect.innerHTML = `
+                <option value="equal_to">Equal To</option>
+                <option value="not_equal_to">Not Equal To</option>
+            `;
+                thresholdInput.type = 'text';
+                thresholdInput.placeholder = 'Gesture (e.g., Wave, Swipe_Left)';
+            }
+            else if (type === 'color_sensor') {
+                // Color sensor → RGB values
+                operationSelect.innerHTML = `
+                <option value="equal_to">Equal To</option>
+                <option value="not_equal_to">Not Equal To</option>
+                <option value="color_contains">Contains Color</option>
+            `;
+                thresholdInput.type = 'text';
+                thresholdInput.placeholder = 'R,G,B (e.g., 195,77,100)';
+            }
+            else {
+                // Default numeric comparison
+                operationSelect.innerHTML = `
+                <option value="greater_than">Greater Than</option>
+                <option value="less_than">Less Than</option>
+                <option value="equal_to">Equal To</option>
+            `;
+                thresholdInput.type = 'number';
+                thresholdInput.placeholder = 'Threshold Value';
+            }
+        }
+        function updateFormForControlType(type) {
+            if (type === 'relay') {
+                // Relay control
+                actionSelect.innerHTML = `
+                <option value="turn_on">Turn On</option>
+                <option value="turn_off">Turn Off</option>
+            `;
+            } else if (type === 'motor') {
+                // Motor control
+                actionSelect.innerHTML = `
+                <option value="start">Start</option>
+                <option value="reverse">Reverse</option>
+                <option value="stop">Stop</option>
+            `;
+            } else if (type === 'step') {
+                // Stepper motor control
+                actionSelect.innerHTML = `
+                <option value="step_forward">Step Forward</option>
+                <option value="step_backward">Step Backward</option>
+            `;
+            } else if (type === 'servo') {
+                // Servo control
+                actionSelect.innerHTML = `
+                <option value="set_angle">Set Angle 0</option>
+                <option value="set_angle_90">Set Angle 90</option>
+                <option value="set_angle_180">Set Angle 180</option>
+            `;
+            }
+        }
+
+        // Initial setup
+        updateFormForSensorType(deviceTypeSelect.value);
+        updateFormForControlType(deviceTypeControlSelect.value);
+        updateDeviceId()
+
+        // Update when sensor type changes
+        deviceTypeSelect.addEventListener('change', function () {
+            updateFormForSensorType(this.value);
+        });
+        // Update when control type changes
+        deviceTypeControlSelect.addEventListener('change', function () {
+            updateFormForControlType(this.value);
+        });
+    });
+
+
+    function addConditionDevice(event) {
+        event.preventDefault();
+
+        const form = event.target;
+        const formData = new FormData(form);
+        const automation_id = formData.get('automation_id');
+        const device_id = formData.get('device_idC');
+        const operation = formData.get('Operation');
+        const threshold = formData.get('threshold');
+        const userid = formData.get('userid');
+        const deviceType = formData.get('deviceTypeA');
+        const automationName = document.querySelector('input[name="automationName"]').value;
+        const data = {
+            automation_id: automation_id,
+            device_id: device_id,
+            operation: operation,
+            threshold: threshold,
+            userid: userid,
+            deviceType: deviceType,
+            automationName: automationName
+        };
+        fetch('/add_condition', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    alert('Condition added successfully!');
+                    form.reset();
+                    //reload the page to show the new condition
+                    window.location.reload();
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            })
+    }
+
+    function updateDeviceId() {
+        const select = document.getElementById('deviceSelect');
+        const select2 = document.getElementById('deviceSelect2');
+        const selectedOption = select.options[select.selectedIndex];
+        const selectedOption2 = select2.options[select2.selectedIndex];
+        const deviceId = selectedOption.getAttribute('data-device-id');
+        const deviceId2 = selectedOption2.getAttribute('data-device-id2');
+        document.getElementById('deviceIdHidden').value = deviceId;
+        document.getElementById('deviceIdHidden2').value = deviceId2;
+    }
+    function deleteCondition(conditionId) {
+        if (confirm('Are you sure you want to delete this condition?')) {
+            fetch('/delete_condition/' + conditionId, {
+                method: 'DELETE'
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        alert('Condition deleted successfully!');
+                        window.location.reload();
+                    } else {
+                        alert('Error: ' + data.message);
+                    }
+                });
+        }
+    }
+    function deleteAction(actionId) {
+        if (confirm('Are you sure you want to delete this action?')) {
+            fetch('/delete_action/' + actionId, {
+                method: 'DELETE'
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        alert('Action deleted successfully!');
+                        window.location.reload();
+                    } else {
+                        alert('Error: ' + data.message);
+                    }
+                });
+        }
+    }
+    function addActivationDevice(event) {
+        event.preventDefault();
+
+        const form = event.target;
+        const formData = new FormData(form);
+        const automation_id = formData.get('automation_id');
+        const device_id = formData.get('device_idA');
+        const action = formData.get('Action');
+        const userid = formData.get('userid');
+        const deviceType = formData.get('deviceTypeC');
+        const automationName = document.querySelector('input[name="automationName"]').value;
+        const data = {
+            automation_id: automation_id,
+            device_id: device_id,
+            action: action,
+            userid: userid,
+            deviceType: deviceType,
+            automationName: automationName
+        };
+        fetch('/add_activation', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    alert('Activation added successfully!');
+                    form.reset();
+                    //reload the page to show the new activation
+                    window.location.reload();
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            });
+    }
+function saveAutomation(automationId) {
+    const automationName = document.querySelector('input[name="automationName"]').value;
+    if (!automationName) {
+        alert('Please enter an automation name.');
+        return;
+    }
+    fetch('/save_automation/' + automationId, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ automationName: automationName })
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                alert('Automation saved successfully!');
+               window.location.href = '/dashboard'; // Redirect to the dashboard or another page
+            } else {
+                alert('Error: ' + data.message);
+            }
+        });
+   }
+
+</script>
+
+</html>
